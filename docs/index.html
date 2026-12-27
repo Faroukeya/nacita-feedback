@@ -249,6 +249,32 @@
   .req{color:var(--err);font-weight:700}
   .opt{color:var(--muted);font-weight:600;font-size:12.5px}
   .send-note.bad{color:var(--err);font-weight:700}
+
+  /* ===== visual pass v2 ===== */
+  :root{--line:rgba(14,27,21,.08);--radius:18px;--bg:#F6F8F7;--muted:#6B7C74}
+  body{font-size:14.5px;line-height:1.75;color:#1B2B24;background:var(--bg)}
+  .wrap{max-width:560px;padding:18px 16px 44px}
+  .card{padding:18px 16px;margin:0 0 12px;border:1px solid rgba(14,27,21,.07);border-radius:18px;
+        box-shadow:0 1px 2px rgba(14,27,21,.04),0 10px 28px -22px rgba(14,27,21,.35)}
+  .card>h2{font-size:15.5px;font-weight:700;letter-spacing:-.1px;margin:0 0 14px;padding-bottom:10px;
+           border-bottom:1px solid rgba(14,27,21,.06)}
+  .field{margin:0 0 14px}
+  .field label{font-size:13px;color:#5F7169;font-weight:600;margin:0 0 6px}
+  input[type=text],input[type=tel],input[type=number],input[type=date],textarea{padding:14px;border-radius:14px;
+    border:1px solid rgba(14,27,21,.12);background:#fff}
+  input:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 4px rgba(0,171,79,.12)}
+  .hint{color:var(--muted);font-size:12.5px;margin:6px 2px 0}
+  .brand{background:#fff;border:1px solid rgba(14,27,21,.07);box-shadow:0 1px 2px rgba(14,27,21,.04);
+         padding:11px 18px}
+  .svc .box{border:1px solid rgba(14,27,21,.12);border-radius:14px;padding:15px 8px}
+  button[type=submit]{border-radius:16px;box-shadow:0 12px 26px -16px rgba(0,171,79,.75)}
+  .plist{border-radius:16px;border:1px solid rgba(14,27,21,.08);
+         box-shadow:0 20px 44px -24px rgba(14,27,21,.45),0 2px 8px rgba(14,27,21,.06)}
+  .prow{padding:12px 14px;border-bottom:1px solid rgba(14,27,21,.05)}
+  .prow:hover,.prow:focus{background:#F2FAF5}
+  .prow .ar{font-weight:600}
+  .prow .la{font-size:12px;color:#7A8B83}
+  input[type=date]{width:100%;min-height:52px;text-align:right;direction:rtl}
 </style>
 </head>
 <body>
@@ -308,6 +334,13 @@
                   aria-describedby="details-err"></textarea>
         <p class="err" id="details-err" role="alert"></p>
       </div>
+
+      <div class="field">
+        <label for="visit">تاريخ الزيارة للفرع <span class="req">*</span></label>
+        <input id="visit" name="visit" type="date">
+        <p class="hint">تاريخ اليوم اللي جيت فيه الفرع.</p>
+        <p class="err" id="visit-err" role="alert"></p>
+      </div>
     </section>
 
     <section class="card">
@@ -327,7 +360,7 @@
       <div class="field">
         <label for="invoice">رقم الفاتورة أو أمر الشغل <span class="opt">(اختياري)</span></label>
         <input id="invoice" name="invoice" type="text" inputmode="text"
-               placeholder="مثال: 12345 — أو تاريخ الزيارة">
+               placeholder="مثال: 12345">
         <p class="hint">لو عندك رقم الفاتورة أو أمر الشغل، اكتبه عشان نراجع بسرعة.</p>
       </div>
 
@@ -342,7 +375,7 @@
     </section>
 
     <button type="submit" id="submitBtn">ابعت الرسالة</button>
-    <p class="send-note" id="sendNote">بياناتك بتتسجل عند الفرع، وبنستخدمها للرد على رسالتك بس.</p>
+    <p class="send-note" id="sendNote">رأيك يهمنا — ساعدنا نكون أحسن.</p>
 
   </form>
 
@@ -374,6 +407,7 @@
   var form = $("fb");
   var submitBtn = $("submitBtn");
   var sendNote = $("sendNote");
+  (function(){var v=$("visit"); if(v){v.max=new Date().toISOString().slice(0,10);}})();
   var done = $("done");
 
   function cleanNumber(v) {
@@ -421,6 +455,11 @@
     else if (details.length < 10) bad("details", "اكتب تفاصيل أوضح شوية.");
     else setError("details", "");
 
+    var visit = $("visit").value;
+    if (!visit) bad("visit", "اكتب تاريخ الزيارة.");
+    else if (visit > new Date().toISOString().slice(0, 10)) bad("visit", "تاريخ الزيارة مش ممكن يكون في المستقبل.");
+    else setError("visit", "");
+
     return firstBad ? { ok: false, firstBad: firstBad } : { ok: true };
   }
 
@@ -435,6 +474,7 @@
       plate: $("plate").value.trim().replace(/\s+/g, " "),
       branch: $("branch").value.trim().replace(/\s+/g, " "),
       invoice: $("invoice") ? $("invoice").value.trim().replace(/\s+/g, " ") : "",
+      visit: $("visit") ? $("visit").value : "",
       photo: PHOTO_DATA,
       sent_at: new Date().toISOString(),
       page: location.href
@@ -463,7 +503,7 @@
 
   function clearSendError() {
     sendNote.classList.remove("bad");
-    sendNote.textContent = "بياناتك بتتسجل عند الفرع، وبنستخدمها للرد على رسالتك بس.";
+    sendNote.textContent = "رأيك يهمنا — ساعدنا نكون أحسن.";
   }
 
   function postToSheet(data) {
@@ -563,7 +603,7 @@
     done.classList.remove("show");
     submitBtn.disabled = false;
     submitBtn.textContent = "ابعت الرسالة";
-    sendNote.textContent = "بياناتك بتتسجل عند الفرع، وبنستخدمها للرد على رسالتك بس.";
+    sendNote.textContent = "رأيك يهمنا — ساعدنا نكون أحسن.";
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 })();
