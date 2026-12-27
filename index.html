@@ -248,6 +248,7 @@
   .types .svc .box{flex-direction:column;gap:0}
   .req{color:var(--err);font-weight:700}
   .opt{color:var(--muted);font-weight:600;font-size:12.5px}
+  .send-note.bad{color:var(--err);font-weight:700}
 </style>
 </head>
 <body>
@@ -432,6 +433,46 @@
     }).join("");
   }
 
+  function setSending(on) {
+    submitBtn.disabled = on;
+    submitBtn.textContent = on ? "جاري الإرسال…" : "ابعت الرسالة";
+  }
+
+  function showSendError(msg) {
+    sendNote.textContent = msg;
+    sendNote.classList.add("bad");
+  }
+
+  function clearSendError() {
+    sendNote.classList.remove("bad");
+    sendNote.textContent = "بياناتك بتتسجل عند الفرع، وبنستخدمها للرد على رسالتك بس.";
+  }
+
+  function postToSheet(data) {
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
+    return fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(data),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      if (!res.ok) return { ok: false, why: "http" };
+      return res.text().then(function (txt) {
+        var body = null;
+        try { body = JSON.parse(txt); } catch (e) { body = null; }
+        if (!body) return { ok: false, why: "unreadable" };
+        if (body.ok !== true) return { ok: false, why: "rejected", error: body.error || "" };
+        return { ok: true, row: body.row };
+      });
+    }).catch(function (err) {
+      return { ok: false, why: (err && err.name === "AbortError") ? "timeout" : "network" };
+    }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      return r;
+    });
+  }
+
   form.addEventListener("submit", async function (e) {
     e.preventDefault();
     if (!SEND_ENABLED) return;
@@ -445,23 +486,26 @@
     }
 
     var data = buildData();
-    submitBtn.disabled = true;
-    submitBtn.textContent = "جاري الإرسال…";
-    try {
-      await fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(data)
-      });
+    setSending(true);
+    clearSendError();
+
+    var r = await postToSheet(data);
+
+    if (r.ok) {
       renderSummary(data);
       form.style.display = "none";
       done.classList.add("show");
       done.scrollIntoView({ behavior: "smooth", block: "start" });
-    } catch (err) {
-      submitBtn.disabled = false;
-      submitBtn.textContent = "ابعت الرسالة";
-      sendNote.textContent = "معلش، الإرسال ماحصلش. جرّب تاني.";
+      return;
+    }
+
+    setSending(false);
+    if (r.why === "timeout") {
+      showSendError("الإرسال خد وقت أطول من المعتاد، ومعرفناش نتأكد إن رسالتك وصلت. جرّب تاني.");
+    } else if (r.why === "rejected") {
+      showSendError("معلش، الرسالة ماوصلتش. جرّب تاني، ولو كرر معاك قولنا في الفرع.");
+    } else {
+      showSendError("معلش، مفيش اتصال. اتأكد من النت وجرّب تاني.");
     }
   });
 
